@@ -1,146 +1,84 @@
-# Customer Churn Analysis & Retention Strategy  
+# Customer Churn Analysis & Retention Strategy
 **Case Study: KKBox Subscription-Based Business**
 
 ## 📌 Project Overview
-Customer churn is a critical challenge for subscription-based businesses. This project analyzes customer churn behavior using the **KKBox Churn Prediction Challenge dataset**, with the goal of identifying key churn drivers and translating insights into actionable retention strategies.
+This project studies why subscribers of KKBox, a music streaming service, do not renew, and which of them a retention team should contact first. It uses the **KKBox Churn Prediction Challenge** data for memberships that expire in February and March 2017.
 
-The project focuses not only on predicting churn, but more importantly on **understanding why customers churn** and **how the business can proactively reduce churn**.
-
----
-
-## 🎯 Business Objectives
-1. Identify key factors associated with customer churn  
-2. Analyze customer behavior across subscription, payment, and engagement dimensions  
-3. Provide data-driven retention strategies based on observed churn drivers  
+A user churns when no renewal follows within 30 days after the membership expires.
 
 ---
 
-## 🗂 Dataset Overview
-Data sourced from the **KKBox Churn Prediction Challenge (Kaggle)**, consisting of multiple relational tables:
+## 🔍 Key Findings
 
-- **train.csv / train_v2.csv** – churn labels  
-- **members.csv / members_v3.csv** – user demographics & registration info  
-- **transactions.csv / transactions_v2.csv** – subscription & payment history  
-- **user_logs.csv / user_logs_v2.csv** – user listening behavior  
+| Subscription status after the last transaction (March) | Users | Churn rate |
+|---|---|---|
+| Auto-renewal | 838,123 | 3.6% |
+| Manual renewal | 101,311 | 35.7% |
+| Cancelled, membership still running | 15,168 | 49.7% |
+| No payment in 180 days | 16,358 | 81.3% |
 
-Time window used for analysis: **October 2016 – March 2017**
+- **Auto-renewal is the strongest signal.** Users who are not on auto-renewal are 13.7% of the base and 65% of all churners.
+- **Most users without a recent payment are at the end of a plan of about a year.**
+- **Payment methods differ mostly because of auto-renewal.** Method 38 has the highest churn among the large methods, and only 1.3% of its users are on auto-renewal.
+- **Discounts affect few users.** Churn is high (36 to 37%) with an average discount of 50 to 200 NTD, but that is 0.2% of users.
+- **A change in listening time is a weak signal.** In March, churn is 9.4% after a drop of more than half and 8.5% after an increase.
 
----
-
-## 🧹 Data Cleaning & Preparation
-Key preprocessing steps include:
-- Cleaning extreme outliers in user age (`bd`)
-- Handling missing demographic values using median imputation
-- Removing duplicated transaction records
-- Validating transaction dates (e.g., expiration before transaction date)
-- Ensuring no data leakage from post-churn information
-
-All datasets were then integrated into a single analytical table.
+These are associations. They show whom to contact, not what will change their behaviour.
 
 ---
 
-## 🏗 Feature Engineering
-Features were engineered across four main dimensions:
+## 📈 Model Performance (March, not used for training)
 
-### 1. User Demographics & Registration
-- `city`, `bd`, `gender`, `registered_via`
-- `registration_init_time`
+| Model | ROC-AUC | PR-AUC | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| **Random Forest (selected)** | **0.841** | 0.553 | 61.3% | 52.8% | 0.57 |
+| Logistic Regression | 0.824 | 0.527 | 55.4% | 53.9% | 0.55 |
 
-### 2. Subscription Lifecycle
-- `tenure`
-- `total_renewals`
-- `avg_plan_duration`
-- `tenure_group`
+| Who is contacted | Users | Share that churns | Churners reached |
+|---|---|---|---|
+| Model, top 5% | 48,548 | 72.5% | 40.3% |
+| Model, top 10% | 97,096 | 53.3% | 59.2% |
+| Everyone not on auto-renewal (no model) | 132,837 | 42.9% | 65.2% |
+| Model, same number of users | 132,837 | 43.5% | 66.2% |
 
-### 3. Payment & Discount Behavior
-- `avg_discount_amount`
-- `discount_frequency`
-- `num_payment_methods`
-- `favorite_payment_method`
-- `discount_group`
+The model helps most when only a small group can be contacted. For large campaigns, the simple rule is almost as good.
 
-### 4. User Activity & Engagement
-- `total_listening_days`
-- `total_secs_accumulated`
-- `recent_secs`
-- `previous_secs`
-- `activity_trend`
-- `days_since_last_listen`
-- `last_activity_date`
-
-**Final dataset shape:**  
-- **Rows:** 1,963,891  
-- **Columns:** 23  
+### Correction to the first version
+The first version reported a ROC-AUC of 0.916. Its features included transactions up to 31 March 2017, and those transactions decide the churn label. Features now stop before the expiry month. On the same features, this lowers the ROC-AUC from 0.937 to 0.821. Adding the subscription status brings it to 0.841.
 
 ---
 
-## 📊 Exploratory Data Analysis (EDA)
-Key analyses conducted:
-- Churn rate by **tenure group**
-- Churn rate by **payment method**
-- Churn rate by **discount level**
-- Churn rate by **city**
-- Churn rate by **activity trend**
-
-### Key Observations
-- Churn peaks during **early lifecycle (1–6 months)** and **mid-loyalty phase (1–3 years)**
-- Certain payment methods exhibit **significantly higher churn**
-- Discount-heavy users show **substantially higher churn**, indicating price sensitivity
-- Engagement momentum (activity trend) is a strong churn signal
-- Geographic differences indicate localized churn behavior
+## 🧪 Method
+- **Labels:** `train.csv` (February expiries) and `train_v2.csv` (March expiries), together 1,082,190 different users.
+- **Features:** transactions and listening logs from the 180 days before the first day of the expiry month.
+- **Training:** February labels, with 20% of users held out to choose the model and threshold.
+- **Test:** March labels.
 
 ---
 
-## 🔍 Key Driver Analysis (Correlation-Based)
-### Factors Increasing Churn Risk
-- Longer average plan duration
-- Higher discount dependency
-- Longer inactivity periods
-- Frequent discount usage
-- Multiple payment methods
-
-### Factors Supporting Retention
-- High number of renewals (strongest signal)
-- Stable favorite payment method
-- High listening frequency and recency
-- Deep historical engagement
-
-**Conclusion:**  
-Churn is driven primarily by **behavioral and transactional factors**, not demographics.
+## ⚠️ Limitations
+- Only two expiry months are available, and churn rose from 6.4% to 9.0% between them.
+- The subscription status was added after exploring both months, so the March score may be slightly optimistic.
+- The data has no costs or revenue per user, so the best number of contacts cannot be calculated.
+- Recommendations need a randomised test before a full rollout.
 
 ---
 
-## 💡 Business Insights & Retention Strategy
-Based on the findings, recommended strategies include:
-- Early intervention for users with declining or flat engagement
-- Reducing over-reliance on blanket discount strategies
-- Improving payment experience and minimizing renewal friction
-- Tenure-aware retention campaigns instead of one-size-fits-all approaches
-- Geographic targeting for high-churn regions
+## 📂 Files
+- `Customer Churn Analysis & Retention Strategy.ipynb` / `.html`: full analysis
+- `Customer Churn Analysis & Action Plan.pdf`: summary and action plan
+- `churn_features.py`: data loading and feature engineering
 
----
+## ▶️ How to Run
+1. Download the data from the [Kaggle competition](https://www.kaggle.com/c/kkbox-churn-prediction-challenge/data) and extract these files into `data_file/`: `train.csv`, `train_v2.csv`, `members_v3.csv`, `transactions.csv`, `transactions_v2.csv`, `user_logs.csv`, `user_logs_v2.csv`. They need about 35 GB. To use another folder, set the environment variable `KKBOX_DIR`.
+2. Install the packages: `pip install duckdb pandas numpy scikit-learn matplotlib seaborn jupyter`
+3. Run the notebook from top to bottom. The first run creates `kkbox.duckdb` (about 1.2 GB) in the data folder.
 
 ## 🛠 Tools & Technologies
-- Python (Pandas, NumPy, Matplotlib, Seaborn)
-- Jupyter Notebook
-- SQL (for data aggregation)
-- Git & GitHub
-
----
-
-## 📎 Deliverables
-- Full exploratory and analytical notebook
-- Feature-engineered dataset
-- Business-oriented churn insights
-- Retention strategy recommendations
-
----
-
-## 📌 Notes
-This project emphasizes **interpretability and business impact**, making it suitable as a real-world analytics portfolio project rather than a purely modeling-focused exercise.
+Python (pandas, scikit-learn, Matplotlib, Seaborn), DuckDB, Jupyter Notebook
 
 ---
 
 ## 👤 Author
-**Sal**  
-Data Analyst  
+**Sal**
+Data Analyst
